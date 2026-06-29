@@ -23,6 +23,7 @@ const ChatSettingsScreen = props => {
    const chatData = useSelector(state => state.chats.chatsData[chatId] || {});
    const userData = useSelector(state => state.auth.userData);
    const storedUsers = useSelector(state => state.users.storedUsers);
+   const likedMessages = useSelector(state => state.messages.likedMessages[chatId] ?? {});
 
    const initialState = {
       inputValues: { chatName: chatData.chatName },
@@ -177,6 +178,17 @@ const ChatSettingsScreen = props => {
                      style={{ marginTop: 20 }}
                   />
                }
+
+               <DataItem
+                  type='link'
+                  title='Liked messages'
+                  hideImage={true}
+                  onPress={() => props.navigation.navigate('DataList', {
+                     title: 'Liked messages',
+                     data: Object.values(likedMessages),
+                     type: 'messages'
+                  })}
+               />
                
             </ScrollView>
 

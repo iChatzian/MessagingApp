@@ -1,4 +1,4 @@
-import React, { useCallback, useReducer, useState } from 'react';
+import React, { useCallback, useMemo, useReducer, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import Fontisto from '@expo/vector-icons/Fontisto';
@@ -15,6 +15,7 @@ import SubmitButton from  '../components/SubmitButton';
 import { updateSignedInUserData, userLogout } from '../utils/actions/authActions';
 import { updateLoggedInUserData } from '../store/authSlice';
 import ProfileImage from '../components/ProfileImage';
+import DataItem from '../components/DataItem';
 
 const SettingsScreen = props => {
 
@@ -29,7 +30,20 @@ const SettingsScreen = props => {
    // Function which takes a state property and returns some value from that object 
    const userData = useSelector(state => state.auth.userData); 
    // We use auth because in the store.js file we declared the auth property which points to
-   // the authSlice.js which has a userData property 
+   // the authSlice.js which has a userData property
+   const likedMessages = useSelector(state => state.messages.likedMessages ?? {});
+
+   const sortedLikedMessages = useMemo(() => {
+      let result = [];
+
+      const chats = Object.values(likedMessages);
+      chats.forEach(chat => {
+         const chatMessages = Object.values(chat);
+         result = result.concat(chatMessages);
+      });
+
+      return result;
+   }, [likedMessages]);
 
    const firstName = userData.firstName || '';
    const lastName = userData.lastName || '';
@@ -174,9 +188,20 @@ const SettingsScreen = props => {
                   }
                </View>
 
+               <DataItem
+                  type='link'
+                  title='Liked messages'
+                  hideImage={true}
+                  onPress={() => props.navigation.navigate('DataList', {
+                     title: 'Liked messages',
+                     data: sortedLikedMessages,
+                     type: 'messages'
+                  })}
+               />
+
                <SubmitButton
                   title='Logout'
-                  onPress={() => dispatch(userLogout())}
+                  onPress={() => dispatch(userLogout(userData))}
                   style={{ marginTop: 20 }}
                   color={colors.red}
                />

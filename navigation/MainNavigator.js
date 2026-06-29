@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react'; // Because we're returning some JSX code
-import { ActivityIndicator, View } from 'react-native';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import React, { useEffect, useRef, useState } from 'react'; // Because we're returning some JSX code
+import { ActivityIndicator, Platform, View } from 'react-native';
+import { StackActions, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useDispatch, useSelector } from 'react-redux';
@@ -145,11 +148,43 @@ const StackNavigator = function () {
 const MainNavigator = function (props) {
 
   const dispatch = useDispatch();
+  const navigation = useNavigation();
 
   const [isLoading, setIsLoading] = useState(true);
 
   const userData = useSelector(state => state.auth.userData);
   const storedUsers = useSelector(state => state.users.storedUsers);
+
+  const [expoPushToken, setExpoPushToken] = useState('');
+  // console.log(expoPushToken);
+  // const [notification, setNotification] = useState(undefined);
+
+  useEffect(() => {
+    registerForPushNotificationsAsync().then(token => token && setExpoPushToken(token));
+
+    const notificationListener = Notifications.addNotificationReceivedListener(notification => {
+      // Handle received notification
+      // setNotification(notification);
+    });
+
+    const responseListener = Notifications.addNotificationResponseReceivedListener(response => {
+      const { data } = response.notification.request.content;
+      const chatId = data['chatId'];
+
+      if (chatId) {
+        const pushAction = StackActions.push('ChatScreen', { chatId });
+        navigation.dispatch(pushAction);
+      }
+      else {
+        console.log('No chat id sent with notification');
+      }
+    });
+
+    return () => {
+      notificationListener.remove();
+      responseListener.remove();
+    };
+  }, []);
 
   useEffect(() => {
     console.log('Subscribing to firebase listeners');
@@ -256,3 +291,35 @@ const MainNavigator = function (props) {
 };
 
 export default MainNavigator;
+
+async function registerForPushNotificationsAsync() {
+  let token;
+
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('myNotificationChannel', {
+      name: 'A channel is needed for the permissions prompt to appear',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#FF231F7C',
+    });
+  }
+
+  if (Device.isDevice) {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    if (finalStatus !== 'granted') {
+      alert('Failed to get push token for push notification!');
+      return;
+    }
+    token = (await Notifications.getExpoPushTokenAsync()).data;
+  }
+  else {
+    console.log('Must use physical device for Push Notifications');
+  }
+
+  return token;
+};
